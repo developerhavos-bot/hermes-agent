@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        leg: [head]
+        leg: [base, head]
     name: ${{ matrix.os }}-${{ matrix.leg }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
