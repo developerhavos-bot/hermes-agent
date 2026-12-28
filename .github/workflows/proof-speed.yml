@@ -10,7 +10,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        leg: [base]
+        leg: [head]
     name: ${{ matrix.os }}-${{ matrix.leg }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
@@ -42,6 +42,10 @@ jobs:
         shell: bash
         timeout-minutes: 45
         run: (python3 .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }} || python .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }})
+      - name: Copy bench
+        shell: bash
+        timeout-minutes: 15
+        run: (python3 .github/proof-speed/copybench.py "$RUNNER_TEMP/tree" || python .github/proof-speed/copybench.py "$RUNNER_TEMP/tree")
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
         with:
