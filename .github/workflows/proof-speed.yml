@@ -1,0 +1,50 @@
+name: proof-speed
+on:
+  push:
+    branches: ['proof/plugin-speed-*']
+permissions:
+  contents: read
+jobs:
+  leg:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-latest]
+        leg: [base]
+    name: ${{ matrix.os }}-${{ matrix.leg }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - name: Tree under test
+        shell: bash
+        timeout-minutes: 10
+        env: { LEG: '${{ matrix.leg }}', T: '${{ runner.temp }}' }
+        run: |
+          sha=$(cat .github/proof-speed/$LEG.sha)
+          git clone -q --filter=blob:none --no-checkout https://github.com/NousResearch/hermes-agent.git "$T/tree"
+          cd "$T/tree"; git fetch -q origin "$sha"; git checkout -q --detach "$sha"
+          cd "$GITHUB_WORKSPACE"; (python3 .github/proof-speed/patch.py "$T/tree" || python .github/proof-speed/patch.py "$T/tree")
+      - name: Setup (Windows)
+        if: runner.os == 'Windows'
+        shell: powershell
+        timeout-minutes: 25
+        run: |
+          Set-Location "$env:RUNNER_TEMP\tree"; .\setup-hermes.ps1 -RuntimeOnly
+      - name: Setup (POSIX)
+        if: runner.os != 'Windows'
+        timeout-minutes: 25
+        run: cd "$RUNNER_TEMP/tree" && ./setup-hermes.sh --runtime-only </dev/null
+      - name: Drive
+        shell: bash
+        timeout-minutes: 45
+        run: (python3 .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }} || python .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }})
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: speed-${{ matrix.os }}-${{ matrix.leg }}
+          path: ${{ runner.temp }}/speed/*.log
+          retention-days: 7
