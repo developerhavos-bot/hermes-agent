@@ -5,51 +5,31 @@ on:
 permissions:
   contents: read
 jobs:
-  leg:
+  paired:
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, macos-latest, ubuntu-latest]
-        leg: [base, head]
-    name: ${{ matrix.os }}-${{ matrix.leg }}
+        copy: [1, 2]
+    name: ${{ matrix.os }}-${{ matrix.copy }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@f548e57e544e1ff5a4c46bf1e1b8685f8e4a348a
-        with:
-          fetch-depth: 1
-          persist-credentials: false
-      - name: Tree under test
+        with: { fetch-depth: 1, persist-credentials: false }
+      - name: Trees
         shell: bash
-        timeout-minutes: 10
-        env: { LEG: '${{ matrix.leg }}', T: '${{ runner.temp }}' }
+        env: { T: '${{ runner.temp }}' }
         run: |
-          sha=$(cat .github/proof-speed/$LEG.sha)
-          git clone -q --filter=blob:none --no-checkout https://github.com/NousResearch/hermes-agent.git "$T/tree"
-          cd "$T/tree"; git fetch -q origin "$sha"; git checkout -q --detach "$sha"
-          cd "$GITHUB_WORKSPACE"; (python3 .github/proof-speed/patch.py "$T/tree" || python .github/proof-speed/patch.py "$T/tree")
-      - name: Setup (Windows)
-        if: runner.os == 'Windows'
-        shell: powershell
-        timeout-minutes: 25
-        run: |
-          Set-Location "$env:RUNNER_TEMP\tree"; .\setup-hermes.ps1 -RuntimeOnly
-      - name: Setup (POSIX)
-        if: runner.os != 'Windows'
-        timeout-minutes: 25
-        run: cd "$RUNNER_TEMP/tree" && ./setup-hermes.sh --runtime-only </dev/null
-      - name: Drive
+          for leg in base head; do
+            sha=$(cat .github/proof-speed/$leg.sha)
+            git clone -q --filter=blob:none --no-checkout https://github.com/NousResearch/hermes-agent.git "$T/tree-$leg"
+            git -C "$T/tree-$leg" fetch -q origin "$sha"; git -C "$T/tree-$leg" checkout -q --detach "$sha"
+            python .github/proof-speed/patch.py "$T/tree-$leg" || python3 .github/proof-speed/patch.py "$T/tree-$leg"
+          done
+      - name: Paired
         shell: bash
-        timeout-minutes: 45
-        run: (python3 .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }} || python .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }})
-      - name: Copy bench
-        if: always()
-        shell: bash
-        timeout-minutes: 15
-        run: (python3 .github/proof-speed/copybench.py "$RUNNER_TEMP/tree" || python .github/proof-speed/copybench.py "$RUNNER_TEMP/tree")
+        run: P=$(command -v python3 || command -v python); $P .github/proof-speed/paired.py
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         if: always()
-        with:
-          name: speed-${{ matrix.os }}-${{ matrix.leg }}
-          path: ${{ runner.temp }}/speed/*.log
-          retention-days: 7
+        with: { name: 'paired-${{ matrix.os }}-${{ matrix.copy }}', path: '${{ runner.temp }}/speed/*.log', retention-days: 7 }
