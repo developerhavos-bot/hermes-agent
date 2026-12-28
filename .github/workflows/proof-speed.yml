@@ -43,6 +43,7 @@ jobs:
         timeout-minutes: 45
         run: (python3 .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }} || python .github/proof-speed/drive.py "$RUNNER_TEMP/tree" ${{ matrix.leg }})
       - name: Copy bench
+        if: always()
         shell: bash
         timeout-minutes: 15
         run: (python3 .github/proof-speed/copybench.py "$RUNNER_TEMP/tree" || python .github/proof-speed/copybench.py "$RUNNER_TEMP/tree")

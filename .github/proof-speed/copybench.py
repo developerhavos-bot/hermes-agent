@@ -25,6 +25,12 @@ def run(name,fn,w):
         with ThreadPoolExecutor(w) as p: list(p.map(fn,L,chunksize=1))
     print(f"COPY {sys.platform} {name} w={w} n={len(L)} {time.time()-t:.2f}",flush=True); shutil.rmtree(d,ignore_errors=True)
 run("warm",c2,1)
+def trees(w):
+    d=tempfile.mkdtemp(dir=os.environ.get("RUNNER_TEMP")); t=time.time()
+    with ThreadPoolExecutor(w) as p: list(p.map(lambda x: shutil.copytree(os.path.join(src,x),os.path.join(d,x),ignore=shutil.ignore_patterns("__pycache__")),DIRS))
+    print(f"COPY {sys.platform} trees w={w} {time.time()-t:.2f}",flush=True); shutil.rmtree(d,ignore_errors=True)
+for r in range(2):
+    for w in (1,4,8): trees(w)
 for r in range(2):
     for name,fn in (("copy2",c2),("plain",plain),("rwt",rwt)):
         for w in (1,4,8,16): run(name,fn,w)
